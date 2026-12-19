@@ -44,3 +44,11 @@ export function orderFaces(faces: Box[]): { faces: Box[]; largest: number } {
   const largest = sorted.reduce((best, f, i) => (f.w * f.h > sorted[best].w * sorted[best].h ? i : best), 0)
   return { faces: sorted, largest }
 }
+
+export const MIN_FACE_OUTPUT = 500
+
+/** 저장 한 변 길이(px): 얼굴 모드는 500보다 작은 컷만 500으로 키우고, 나머지는 자른 크기 그대로(원본 해상도). */
+export function outputSize(cropSize: number, face: boolean): number {
+  const size = Math.round(cropSize)
+  return face ? Math.max(size, MIN_FACE_OUTPUT) : size
+}

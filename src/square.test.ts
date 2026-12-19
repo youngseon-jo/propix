@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { faceLayout, findBounds, orderFaces, squareLayout } from './square'
+import { faceLayout, findBounds, orderFaces, outputSize, squareLayout } from './square'
 
 function image(width: number, height: number, opaque: [number, number][]) {
   const rgba = new Uint8ClampedArray(width * height * 4)
@@ -53,5 +53,16 @@ describe('orderFaces', () => {
   })
   it('얼굴이 없으면 빈 목록', () => {
     expect(orderFaces([])).toEqual({ faces: [], largest: 0 })
+  })
+})
+
+describe('outputSize', () => {
+  it('얼굴 모드: 500 미만만 500으로 키운다', () => {
+    expect(outputSize(180, true)).toBe(500)
+    expect(outputSize(1200, true)).toBe(1200)
+  })
+  it('전체 모드: 자른 크기 그대로', () => {
+    expect(outputSize(180, false)).toBe(180)
+    expect(outputSize(3500, false)).toBe(3500)
   })
 })

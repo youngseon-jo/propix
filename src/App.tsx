@@ -2,7 +2,8 @@ import { removeBackground } from '@imgly/background-removal'
 import { FaceDetector, FilesetResolver } from '@mediapipe/tasks-vision'
 import { zipSync } from 'fflate'
 import { useEffect, useRef, useState } from 'react'
-import { faceLayout, findBounds, orderFaces, squareLayout, type Box } from './square'
+import { detectInApp, externalUrl, LINE_PARAM } from './inapp'
+import { faceLayout, findBounds, orderFaces, outputSize, squareLayout, type Box } from './square'
 
 type Item = {
   id: number
@@ -60,20 +61,29 @@ async function findFaces(image: ImageBitmap): Promise<{ face?: Box; faces: Box[]
   }
 }
 
-const OUTPUT_SIZE = 500 // 저장 이미지는 항상 500×500 (작은 사진은 키우고 큰 사진은 줄인다)
+const PREVIEW_MAX = 500 // 화면 미리보기는 이 크기까지만 그린다(큰 원본을 매번 그리면 폰이 느려진다)
 
-/** 정사각형 캔버스에 그린다. 얼굴 모드+배경 유지면 원본, 아니면 누끼 이미지. ready()일 때만 부른다. */
-function renderSquare(item: Item, options: Options, canvas = document.createElement('canvas')) {
+function layoutOf(item: Item, options: Options) {
   const face = faceMode(item, options)
-  const { size, ox, oy } = face ? faceLayout(item.face!, options.fill) : squareLayout(item.box!, options.padding)
-  const scale = OUTPUT_SIZE / size
-  canvas.width = OUTPUT_SIZE
-  canvas.height = OUTPUT_SIZE
+  const layout = face ? faceLayout(item.face!, options.fill) : squareLayout(item.box!, options.padding)
+  return { ...layout, out: outputSize(layout.size, face) }
+}
+
+/** 저장될 한 변 길이(px). ready()일 때만 부른다. */
+const savedSize = (item: Item, options: Options) => layoutOf(item, options).out
+
+/** 정사각형 캔버스에 그린다. 얼굴 모드+배경 유지면 원본, 아니면 누끼 이미지. ready()일 때만 부른다. max를 주면 그 크기 이하로 줄여 그린다. */
+function renderSquare(item: Item, options: Options, canvas = document.createElement('canvas'), max = Infinity) {
+  const { size, ox, oy, out: full } = layoutOf(item, options)
+  const out = Math.min(full, max)
+  const scale = out / size
+  canvas.width = out
+  canvas.height = out
   const ctx = canvas.getContext('2d')!
-  ctx.clearRect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE)
+  ctx.clearRect(0, 0, out, out)
   if (options.background !== 'transparent') {
     ctx.fillStyle = options.background
-    ctx.fillRect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE)
+    ctx.fillRect(0, 0, out, out)
   }
   ctx.imageSmoothingQuality = 'high'
   const src = needsCutout(item, options) ? item.cutout! : item.original!
@@ -104,7 +114,13 @@ const UA = navigator.userAgent
 // iPadOS는 Mac처럼 보이므로 터치 지점 수로 가린다.
 const IS_IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1)
 const IS_ANDROID = /Android/.test(UA)
-const IN_KAKAO = /KAKAOTALK/i.test(UA) // 카톡 인앱 브라우저는 파일 다운로드를 못 한다
+// 앱 안 브라우저는 파일 다운로드를 못 한다: 바깥 브라우저로 보낸다.
+const IN_APP = detectInApp(UA)
+const EXTERNAL_URL = externalUrl(IN_APP, location.href, IS_ANDROID)
+// 카톡·라인은 열자마자 자동으로 넘긴다. 라인이 값을 무시해 다시 열려도 반복하지 않게 이미 붙어 있으면 멈춘다.
+if (EXTERNAL_URL && (IN_APP === 'kakao' || (IN_APP === 'line' && !new URLSearchParams(location.search).has(LINE_PARAM)))) {
+  location.href = EXTERNAL_URL
+}
 
 function download(file: File) {
   const url = URL.createObjectURL(file)
@@ -182,7 +198,7 @@ function Preview({ item, options }: { item: Item; options: Options }) {
   const ok = ready(item, options)
   useEffect(() => {
     if (!ref.current || !avatar.current || !ok) return
-    renderSquare(item, options, ref.current)
+    renderSquare(item, options, ref.current, PREVIEW_MAX)
     // 프로필 앱처럼 동그랗게 잘린 모습 (CSS로 원형 처리)
     const a = avatar.current
     a.width = a.height = 192
@@ -198,7 +214,7 @@ function Preview({ item, options }: { item: Item; options: Options }) {
       <div className="previews">
         <div className="profile">
           <canvas ref={ref} className="preview" aria-label={`${item.name} 결과`} />
-          <span>정사각형</span>
+          <span>정사각형 · {savedSize(item, options)} × {savedSize(item, options)}</span>
         </div>
         <div className="profile">
           <canvas ref={avatar} className="avatar" aria-label={`${item.name} 프로필 미리보기`} />
@@ -212,7 +228,7 @@ function Preview({ item, options }: { item: Item; options: Options }) {
 
 export default function App() {
   const [items, setItems] = useState<Item[]>([])
-  const [options, setOptions] = useState<Options>({ mode: 'face', fill: 1, removeBg: false, padding: 0.1, background: 'transparent' })
+  const [options, setOptions] = useState<Options>({ mode: 'full', fill: 1, removeBg: false, padding: 0.1, background: 'transparent' })
   const [progress, setProgress] = useState('')
   const [dragging, setDragging] = useState(false)
   const queue = useRef(Promise.resolve())
@@ -289,10 +305,19 @@ export default function App() {
         <h1>프로픽스</h1>
       </header>
 
-      {IN_KAKAO && (
+      {IN_APP && (
         <div className="kakao-banner" role="note">
-          <p>카카오톡 안에서는 사진 저장이 안 돼요. 다른 브라우저로 열어 주세요.</p>
-          <a href={`kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}`}>다른 브라우저로 열기</a>
+          <p>앱 안 브라우저에서는 사진 저장이 안 돼요. 다른 브라우저로 열어 주세요.</p>
+          {EXTERNAL_URL ? (
+            <a href={EXTERNAL_URL}>다른 브라우저로 열기</a>
+          ) : (
+            <>
+              <p>오른쪽 위 ··· 메뉴에서 "브라우저로 열기"를 눌러 주세요.</p>
+              <button type="button" onClick={() => navigator.clipboard.writeText(location.href).then(() => alert('링크를 복사했어요'))}>
+                링크 복사
+              </button>
+            </>
+          )}
         </div>
       )}
 
@@ -307,8 +332,8 @@ export default function App() {
         <div className="mode" role="radiogroup" aria-label="맞추는 방식">
           {(
             [
-              ['face', '얼굴(얼빡)'],
               ['full', '전체'],
+              ['face', '얼굴(얼빡)'],
             ] as const
           ).map(([value, label]) => (
             <label key={value}>
@@ -387,7 +412,7 @@ export default function App() {
 
       <div className="result-heading">
         <h2>미리보기</h2>
-        <span>500 × 500</span>
+        <span>얼굴 컷은 최소 500 × 500</span>
       </div>
       {items.length === 0 && (
         <div className="empty-state">

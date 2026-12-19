@@ -143,3 +143,4 @@ button:disabled { background: var(--bg); color: var(--muted); cursor: default; }
 .kakao-banner { display: grid; gap: 8px; margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--tint); font-size: 14px; }
 .kakao-banner p { margin: 0; }
 .kakao-banner a { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; }
+.kakao-banner button { justify-self: start; }
