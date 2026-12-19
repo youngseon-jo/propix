@@ -1,4 +1,4 @@
-# 누끼봇
+# 프로픽스 (Propix)
 
 사이트: https://nukki-bot.vercel.app
 

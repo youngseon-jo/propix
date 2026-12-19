@@ -156,10 +156,15 @@ function Preview({ item, options }: { item: Item; options: Options }) {
     return <p className="state">{item.cut === 'failed' ? `배경 지우기 실패: ${item.error}` : '배경 지우는 중…'}</p>
   return (
     <>
-      <canvas ref={ref} className="preview" aria-label={`${item.name} 결과`} />
-      <div className="profile">
-        <canvas ref={avatar} className="avatar" aria-label={`${item.name} 프로필 미리보기`} />
-        <span>프로필 미리보기</span>
+      <div className="previews">
+        <div className="profile">
+          <canvas ref={ref} className="preview" aria-label={`${item.name} 결과`} />
+          <span>정사각형</span>
+        </div>
+        <div className="profile">
+          <canvas ref={avatar} className="avatar" aria-label={`${item.name} 프로필 미리보기`} />
+          <span>원형 프로필</span>
+        </div>
       </div>
       {options.mode === 'face' && !item.face && <p className="note">얼굴을 못 찾아 전체로 맞췄어요</p>}
     </>
@@ -240,18 +245,20 @@ export default function App() {
         addFiles(e.dataTransfer.files)
       }}
     >
-      <h1>누끼봇</h1>
-      <p className="lead">사진을 넣으면 얼굴이 꽉 차는 정사각형으로 맞춰 줘요. 배경 지우기(누끼)도 돼요. 사진은 이 기기 밖으로 나가지 않아요.</p>
+      <header className="brand">
+        <img src="/favicon.svg" alt="" width="56" height="56" />
+        <h1>프로픽스</h1>
+      </header>
 
       <label className="pick">
+        <span className="upload-icon" aria-hidden="true" />
         사진 고르기
-        <input type="file" accept="image/*" multiple hidden onChange={(e) => (addFiles(e.target.files), (e.target.value = ''))} />
+        <input type="file" accept="image/*" multiple onChange={(e) => (addFiles(e.target.files), (e.target.value = ''))} />
       </label>
-      <p className="hint">PC에서는 사진을 이 화면에 끌어다 놓아도 돼요.</p>
+      <p className="hint upload-hint">사진 여러 장 선택 가능 · 끌어다 놓기</p>
 
-      <fieldset className="options">
-        <div className="bg" role="radiogroup" aria-label="맞추는 방식">
-          맞추기
+      <fieldset className="options" aria-label="사진 설정">
+        <div className="mode" role="radiogroup" aria-label="맞추는 방식">
           {(
             [
               ['face', '얼굴(얼빡)'],
@@ -265,8 +272,8 @@ export default function App() {
           ))}
         </div>
         {options.mode === 'face' ? (
-          <label>
-            얼굴 크기 {Math.round(options.fill * 100)}%
+          <label className="range">
+            <span>얼굴 크기 <output>{Math.round(options.fill * 100)}%</output></span>
             <input
               type="range"
               min="40"
@@ -277,13 +284,13 @@ export default function App() {
           </label>
         ) : null}
         {options.mode === 'face' ? (
-          <label>
-            <input type="checkbox" checked={options.removeBg} onChange={(e) => setOptions({ ...options, removeBg: e.target.checked })} />
+          <label className="switch-row">
             배경 지우기
+            <input className="switch" type="checkbox" checked={options.removeBg} onChange={(e) => setOptions({ ...options, removeBg: e.target.checked })} />
           </label>
         ) : (
-          <label>
-            여백 {Math.round(options.padding * 100)}%
+          <label className="range">
+            <span>여백 <output>{Math.round(options.padding * 100)}%</output></span>
             <input
               type="range"
               min="0"
@@ -293,8 +300,9 @@ export default function App() {
             />
           </label>
         )}
-        <div className="bg" role="radiogroup" aria-label="배경">
-          배경
+        <div className="background">
+          <span className="setting-label">배경</span>
+          <div className="bg" role="radiogroup" aria-label="배경">
           {[
             ['transparent', '투명'],
             ['#ffffff', '흰색'],
@@ -306,6 +314,7 @@ export default function App() {
                 checked={options.background === value}
                 onChange={() => setOptions({ ...options, background: value })}
               />
+              <span className={value === 'transparent' ? 'swatch transparent' : 'swatch white'} aria-hidden="true" />
               {label}
             </label>
           ))}
@@ -316,18 +325,34 @@ export default function App() {
               checked={!['transparent', '#ffffff'].includes(options.background)}
               onChange={() => setOptions({ ...options, background: '#ffe066' })}
             />
-            색
             <input
               type="color"
               aria-label="배경색"
               value={options.background.startsWith('#') ? options.background : '#ffe066'}
               onChange={(e) => setOptions({ ...options, background: e.target.value })}
             />
+            색상
           </label>
+          </div>
         </div>
       </fieldset>
 
       {progress && <p className="progress" role="status">{progress}</p>}
+
+      <div className="result-heading">
+        <h2>미리보기</h2>
+        <span>500 × 500</span>
+      </div>
+      {items.length === 0 && (
+        <div className="empty-state">
+          <div className="previews">
+            <div className="profile"><div className="empty-preview transparent"><span className="photo-icon" aria-hidden="true" /></div><span>정사각형</span></div>
+            <div className="profile"><div className="empty-preview transparent round"><span className="photo-icon" aria-hidden="true" /></div><span>원형 프로필</span></div>
+          </div>
+          <p className="hint">사진을 고르면 미리 볼 수 있어요.</p>
+          <button disabled>사진 저장</button>
+        </div>
+      )}
 
       {done.length > 1 && (
         <button className="save-all" onClick={() => save(done)}>
@@ -341,7 +366,7 @@ export default function App() {
             {item.status === 'done' ? (
               <>
                 <Preview item={item} options={options} />
-                <button onClick={() => save([item])}>저장</button>
+                <button disabled={!ready(item, options)} onClick={() => save([item])}>사진 저장</button>
               </>
             ) : (
               <p className="state">
@@ -358,6 +383,7 @@ export default function App() {
 
       {/* AGPL-3.0: 사용자에게 소스 코드 위치를 알린다 */}
       <footer className="hint footer">
+        <p>사진은 이 기기에서만 처리돼요.</p>
         <a href="https://github.com/youngseon-jo/nukki-bot">소스 코드</a> (AGPL-3.0)
       </footer>
     </main>

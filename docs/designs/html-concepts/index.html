@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>누끼봇 디자인 시안</title>
+  <link rel="stylesheet" href="concepts.css">
+</head>
+<body>
+  <header class="gallery-header">
+    <div>
+      <h1>누끼봇 디자인 시안</h1>
+      <p>다섯 가지 모바일 웹앱 디자인. 사진을 직접 넣고 화면을 살펴볼 수 있어요.</p>
+    </div>
+    <p class="prototype-note">디자인 비교용 · AI 배경 제거는 기존 앱에서 작동해요.</p>
+  </header>
+  <main class="gallery" id="gallery"></main>
+  <template id="concept-template">
+    <article class="concept">
+      <header class="concept-caption"><h2></h2><span></span></header>
+      <section class="app">
+        <header class="brand">
+          <div class="bot" aria-hidden="true"></div>
+          <div class="brand-copy"><h3>누끼봇</h3></div>
+        </header>
+        <div class="upload">
+          <label class="pick">
+            <span class="upload-icon" aria-hidden="true"></span>
+            <span>사진 고르기</span>
+            <input type="file" accept="image/*">
+          </label>
+          <p class="file-hint">JPG, PNG 등 이미지 파일</p>
+        </div>
+        <section class="settings" aria-label="사진 설정">
+          <div class="mode" role="group" aria-label="맞추는 방식">
+            <button type="button" class="selected" data-mode="face" aria-pressed="true">얼굴(얼빡)</button>
+            <button type="button" data-mode="full" aria-pressed="false">전체</button>
+          </div>
+          <label class="range-label"><span class="size-label">얼굴 크기</span><output>100%</output></label>
+          <input class="size-range" type="range" min="40" max="130" value="100" aria-label="얼굴 크기">
+          <label class="switch-row"><span>배경 지우기</span><input class="switch" type="checkbox"></label>
+          <fieldset class="background">
+            <legend>배경</legend>
+            <div class="swatches">
+              <button type="button" class="selected" data-background="transparent" aria-pressed="true"><i class="swatch checker"></i>투명</button>
+              <button type="button" data-background="white" aria-pressed="false"><i class="swatch white"></i>흰색</button>
+              <label class="custom-color"><input type="color" value="#f5dcb9" aria-label="배경색"><span>색상</span></label>
+            </div>
+          </fieldset>
+        </section>
+        <section class="results" aria-label="결과 미리보기">
+          <div class="result-heading"><h4>미리보기</h4><span>500 × 500</span></div>
+          <div class="previews">
+            <div class="preview-item">
+              <div class="photo square checker"><div class="empty-photo"></div></div>
+              <span>정사각형</span>
+            </div>
+            <div class="preview-item">
+              <div class="photo circle checker"><div class="empty-photo"></div></div>
+              <span>원형 프로필</span>
+            </div>
+          </div>
+          <p class="result-hint">사진을 고르면 미리 볼 수 있어요.</p>
+        </section>
+        <div class="save-row"><button type="button" class="save" disabled>사진 저장</button></div>
+        <footer class="privacy">사진은 이 기기에서만 처리돼요.</footer>
+      </section>
+    </article>
+  </template>
+  <script src="concepts.js"></script>
+</body>
+</html>

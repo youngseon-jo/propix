@@ -1,10 +1,10 @@
 {
-  "name": "누끼봇",
-  "short_name": "누끼봇",
+  "name": "프로픽스 (Propix)",
+  "short_name": "프로픽스",
   "description": "배경을 지우고 정사각형 가운데에 맞춰 저장",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fafaf7",
-  "theme_color": "#2f6df6",
+  "background_color": "#fffefa",
+  "theme_color": "#e9f2e8",
   "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }
