@@ -18,7 +18,7 @@ type Item = {
   box?: Box
   edges?: Float32Array // 누끼 외곽 점: 돌렸을 때 피사체 상자를 구한다
   tilt?: number | null // 자동으로 잰 기울기(도). null이면 곧은 모서리를 못 찾음
-  angle: number // 전체 모드에서 돌릴 각도(도, 시계 방향 +). 기본은 -tilt
+  angle: number // 전체 모드에서 돌릴 각도(도, 시계 방향 +). 기본 0, "자동"을 누르면 -tilt
   error?: string
 }
 
@@ -288,7 +288,7 @@ export default function App() {
           const original = await createImageBitmap(file)
           setProgress('얼굴 찾는 중…')
           const tilt = measureTilt(original)
-          update(id, { status: 'done', original, tilt, angle: -(tilt ?? 0), ...(await findFaces(original)) })
+          update(id, { status: 'done', original, tilt, angle: 0, ...(await findFaces(original)) })
         } catch {
           update(id, { status: 'failed', error: '사진을 읽지 못했어요' })
         }
@@ -501,7 +501,7 @@ export default function App() {
                     </label>
                     <div className="tilt-actions">
                       <span className="note">
-                        {item.tilt ? `자동으로 ${(-item.tilt).toFixed(1)}° 바로잡았어요` : item.tilt === 0 ? '반듯하게 찍혔어요' : '자동으로 찾지 못했어요. 격자선을 보고 맞춰 주세요'}
+                        {item.tilt ? `"자동"을 누르면 ${(-item.tilt).toFixed(1)}° 바로잡아요` : item.tilt === 0 ? '자동으로 재 보니 반듯해요' : '자동으로 찾지 못했어요. 격자선을 보고 맞춰 주세요'}
                       </span>
                       <button type="button" className="small" onClick={() => update(item.id, { angle: -(item.tilt ?? 0) })}>자동</button>
                       <button type="button" className="small" onClick={() => update(item.id, { angle: 0 })}>0°</button>
