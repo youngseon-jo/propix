@@ -4,7 +4,7 @@
 
 ## 작업 방식
 - **세션 시작 시** [docs/STATUS.md](docs/STATUS.md)와 [docs/CONVERSATION.md](docs/CONVERSATION.md)의 최근 항목부터 읽는다.
-- **대화 기록 규칙은 [AGENTS.md](AGENTS.md)를 따른다.** 사용자 요청에 답할 때마다 `docs/CONVERSATION.md`에 항목을 추가하고, 결정·다음 할 일이 바뀌면 STATUS.md를 갱신한다.
+- **대화 기록 규칙은 [AGENTS.md](AGENTS.md)를 따른다.** `docs/CONVERSATION.md`는 로컬 전용(git 제외, 공개 저장소라 커밋 금지). 사용자 요청에 답할 때마다 `docs/CONVERSATION.md`에 항목을 추가하고, 결정·다음 할 일이 바뀌면 STATUS.md를 갱신한다.
 - 코드를 쓰기 전에 계획을 먼저 보여 주고 승인받는다.
 - 사용자 사진(친구 얼굴 등)은 저장소에 올리지 않는다. 테스트 사진은 `samples/`(git 제외)에 둔다.
 - 비밀번호·키는 어떤 파일에도 적지 않는다. `.env*`는 커밋 금지(예시는 `.env.example`).

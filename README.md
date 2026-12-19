@@ -1,5 +1,7 @@
 # 누끼봇
 
+사이트: https://nukki-bot.vercel.app
+
 사진 배경을 지우고(누끼) 피사체를 1:1 정사각형 가운데에 맞춰 PNG로 저장하는 웹앱. 배경 제거는 브라우저 안에서 돌아가서 사진이 서버로 가지 않는다(처음 한 번 AI 모델을 staticimgly.com에서 내려받는다).
 
 ## 명령
@@ -12,6 +14,7 @@
 | `npm run lint` | 린트 (oxlint) |
 | `npm test` | 단위 테스트 (vitest) |
 | `npm run build` | 배포용 빌드 → `dist/` |
+| `npx vercel deploy --prod` | Vercel 배포 (https://nukki-bot.vercel.app) |
 
 ## 구조
 
