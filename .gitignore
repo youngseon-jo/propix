@@ -1,0 +1,30 @@
+# 비밀값 (.env 파일은 절대 커밋하지 않는다. 예시만 허용)
+.env*
+!.env.example
+
+# 대화 원문 내보내기 (로컬에서만)
+docs/transcripts/
+
+# 의존성·빌드
+node_modules/
+dist/
+dev-dist/
+.vite/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+.vercel/
+
+# 테스트용 사진 (친구 사진이 저장소에 올라가지 않게)
+samples/
+
+# 도구·OS
+.playwright-mcp/
+.serena/
+.DS_Store
+Thumbs.db
+
+# 로그·로컬
+*.log
+*.local

@@ -1,0 +1,10 @@
+{
+  "name": "누끼봇",
+  "short_name": "누끼봇",
+  "description": "배경을 지우고 정사각형 가운데에 맞춰 저장",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fafaf7",
+  "theme_color": "#2f6df6",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
