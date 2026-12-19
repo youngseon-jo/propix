@@ -1,4 +1,4 @@
-# 누끼봇 (nukki-bot)
+# 프로픽스 (propix)
 
 사진을 넣으면 배경을 지우고(누끼), 피사체를 1:1 정사각형 캔버스의 가로·세로 중앙에 맞춰 저장하게 해 주는 도구. 사용자 본인과 친구들이 폰·PC에서 쓴다. 웹앱(Vite + React + TypeScript, 브라우저 안 배경 제거 `@imgly/background-removal`). 실행·검사 명령: [README.md](README.md).
 

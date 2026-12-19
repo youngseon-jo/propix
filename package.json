@@ -1,5 +1,5 @@
 {
-  "name": "nukki-bot",
+  "name": "propix",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -30,6 +30,6 @@
   },
   "license": "AGPL-3.0-only",
   "repository": {
-    "url": "https://github.com/youngseon-jo/nukki-bot"
+    "url": "https://github.com/youngseon-jo/propix"
   }
 }

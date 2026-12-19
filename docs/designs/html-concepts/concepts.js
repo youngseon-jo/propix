@@ -134,7 +134,7 @@ function configurePreview(card) {
     const height = image.naturalHeight * scale;
     ctx.drawImage(image, (500 - width) / 2, (500 - height) / 2, width, height);
     const link = document.createElement('a');
-    link.download = 'nukki-design-preview.png';
+    link.download = 'propix-design-preview.png';
     link.href = canvas.toDataURL('image/png');
     link.click();
   });

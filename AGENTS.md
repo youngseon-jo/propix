@@ -1,4 +1,4 @@
-# 누끼봇 (nukki-bot) — agent instructions
+# 프로픽스 (propix) — agent instructions
 
 **Any agent (Codex/GPT, Claude Code, others): read these first, in order.**
 1. [docs/STATUS.md](docs/STATUS.md) — where the work stopped, the next step, pending user decisions.
@@ -18,7 +18,7 @@ Talk to the user in Korean, beginner-friendly.
 
 ## 작업 마무리 규칙 (모든 에이전트 필수)
 
-저장소: https://github.com/youngseon-jo/nukki-bot (public, AGPL-3.0), 브랜치 `main`. 배포: https://nukki-bot.vercel.app (Vercel, `main` 푸시 시 자동 배포. 수동: `npx vercel deploy --prod`).
+저장소: https://github.com/youngseon-jo/propix (public, AGPL-3.0), 브랜치 `main`. 배포: https://propix-app.vercel.app (Vercel, `main` 푸시 시 자동 배포. 수동: `npx vercel deploy --prod`).
 
 1. 한 단계가 끝나면: 확인(코드가 생기면 타입·린트·테스트) → STATUS.md·CONVERSATION.md 갱신 → 개발일지 → 마지막 줄에 "커밋할까요?"라고 묻는다.
 2. 승인받으면 직접 커밋, 이어서 푸시도 묻고 승인받으면 푸시. `--force`·`--no-verify` 금지. 메시지는 Conventional Commits.

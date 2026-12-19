@@ -117,7 +117,7 @@ async function saveFiles(files: File[]) {
       ? files[0]
       : new File(
           [zipSync(Object.fromEntries(await Promise.all(files.map(async (f, i) => [`${i + 1}_${f.name}`, new Uint8Array(await f.arrayBuffer())]))), { level: 0 })],
-          'nukki.zip',
+          'propix.zip',
           { type: 'application/zip' },
         )
   const url = URL.createObjectURL(file)
@@ -384,7 +384,7 @@ export default function App() {
       {/* AGPL-3.0: 사용자에게 소스 코드 위치를 알린다 */}
       <footer className="hint footer">
         <p>사진은 이 기기에서만 처리돼요.</p>
-        <a href="https://github.com/youngseon-jo/nukki-bot">소스 코드</a> (AGPL-3.0)
+        <a href="https://github.com/youngseon-jo/propix">소스 코드</a> (AGPL-3.0)
       </footer>
     </main>
   )
