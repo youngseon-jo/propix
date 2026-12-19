@@ -37,3 +37,10 @@ export function faceLayout(face: Box, fill: number): Layout {
   const cy = face.y + face.h / 2 - face.h * 0.05
   return { size, ox: size / 2 - cx, oy: size / 2 - cy }
 }
+
+/** 사진 속 사람을 왼쪽부터 정렬하고, 가장 큰 얼굴의 위치를 기본 선택으로 돌려준다. */
+export function orderFaces(faces: Box[]): { faces: Box[]; largest: number } {
+  const sorted = [...faces].sort((a, b) => a.x + a.w / 2 - (b.x + b.w / 2))
+  const largest = sorted.reduce((best, f, i) => (f.w * f.h > sorted[best].w * sorted[best].h ? i : best), 0)
+  return { faces: sorted, largest }
+}

@@ -2,14 +2,15 @@ import { removeBackground } from '@imgly/background-removal'
 import { FaceDetector, FilesetResolver } from '@mediapipe/tasks-vision'
 import { zipSync } from 'fflate'
 import { useEffect, useRef, useState } from 'react'
-import { faceLayout, findBounds, squareLayout, type Box } from './square'
+import { faceLayout, findBounds, orderFaces, squareLayout, type Box } from './square'
 
 type Item = {
   id: number
   name: string
   status: 'waiting' | 'working' | 'done' | 'failed' // 원본 읽기 + 얼굴 찾기
   original?: ImageBitmap
-  face?: Box // 얼굴을 못 찾으면 없음 → 전체 모드로 그린다
+  face?: Box // 고른 얼굴. 얼굴을 못 찾으면 없음 → 전체 모드로 그린다
+  faces?: Box[] // 찾은 얼굴 전부(왼쪽부터). 2개 이상이면 사람을 고르게 한다
   cut: 'none' | 'working' | 'done' | 'failed' // 배경 제거는 필요할 때만 한다
   cutout?: ImageBitmap
   box?: Box
@@ -45,15 +46,17 @@ function getDetector() {
   return detector
 }
 
-/** 가장 큰 얼굴 상자. 못 찾거나 인식기를 못 불러오면 undefined. */
-async function findFace(image: ImageBitmap): Promise<Box | undefined> {
+/** 얼굴 전부(왼쪽부터)와 기본 선택(가장 큰 얼굴). 못 찾거나 인식기를 못 불러오면 얼굴 없음. */
+async function findFaces(image: ImageBitmap): Promise<{ face?: Box; faces: Box[] }> {
   try {
-    const boxes = (await getDetector()).detect(image).detections.flatMap((d) => (d.boundingBox ? [d.boundingBox] : []))
-    const big = boxes.sort((a, b) => b.width * b.height - a.width * a.height)[0]
-    return big && { x: big.originX, y: big.originY, w: big.width, h: big.height }
+    const boxes = (await getDetector())
+      .detect(image)
+      .detections.flatMap((d) => (d.boundingBox ? [{ x: d.boundingBox.originX, y: d.boundingBox.originY, w: d.boundingBox.width, h: d.boundingBox.height }] : []))
+    const { faces, largest } = orderFaces(boxes)
+    return { face: faces[largest], faces }
   } catch (e) {
     console.warn('얼굴 인식 실패', e)
-    return undefined
+    return { faces: [] }
   }
 }
 
@@ -97,10 +100,25 @@ async function cutOut(original: ImageBitmap, onProgress: (text: string) => void)
   return { cutout, box }
 }
 
+const UA = navigator.userAgent
+// iPadOS는 Mac처럼 보이므로 터치 지점 수로 가린다.
+const IS_IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1)
+const IS_ANDROID = /Android/.test(UA)
+const IN_KAKAO = /KAKAOTALK/i.test(UA) // 카톡 인앱 브라우저는 파일 다운로드를 못 한다
+
+function download(file: File) {
+  const url = URL.createObjectURL(file)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = file.name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 async function saveFiles(files: File[]) {
-  // 폰에서는 공유 메뉴(사진첩 저장)가 편하고, PC에서는 바로 다운로드가 편하다.
-  const touch = matchMedia('(pointer: coarse)').matches
-  if (touch && navigator.canShare?.({ files })) {
+  // 아이폰은 공유 메뉴의 "이미지 저장"으로만 사진 앱에 들어간다(다운로드는 파일 앱으로 간다).
+  // 안드로이드는 다운로드하면 갤러리 Download 폴더에 바로 들어가므로 공유 메뉴를 띄우지 않는다.
+  if (IS_IOS && navigator.canShare?.({ files })) {
     try {
       await navigator.share({ files })
       return
@@ -111,21 +129,23 @@ async function saveFiles(files: File[]) {
       if (name !== 'NotAllowedError') throw e
     }
   }
-  // 여러 장은 ZIP 하나로: 브라우저가 연속 다운로드를 막는 경우가 많다.
-  const file =
-    files.length === 1
-      ? files[0]
-      : new File(
-          [zipSync(Object.fromEntries(await Promise.all(files.map(async (f, i) => [`${i + 1}_${f.name}`, new Uint8Array(await f.arrayBuffer())]))), { level: 0 })],
-          'propix.zip',
-          { type: 'application/zip' },
-        )
-  const url = URL.createObjectURL(file)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = file.name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  if (files.length === 1) return download(files[0])
+  // 폰 갤러리는 ZIP을 못 열어서 한 장씩 받는다(처음 한 번 "여러 파일 다운로드 허용"을 물을 수 있다).
+  if (IS_ANDROID) {
+    for (const f of files) {
+      download(f)
+      await new Promise((r) => setTimeout(r, 400))
+    }
+    return
+  }
+  // PC는 ZIP 하나로: 브라우저가 연속 다운로드를 막는 경우가 많다.
+  download(
+    new File(
+      [zipSync(Object.fromEntries(await Promise.all(files.map(async (f, i) => [`${i + 1}_${f.name}`, new Uint8Array(await f.arrayBuffer())]))), { level: 0 })],
+      'propix.zip',
+      { type: 'application/zip' },
+    ),
+  )
 }
 
 function toFile(item: Item, options: Options): Promise<File> {
@@ -135,6 +155,25 @@ function toFile(item: Item, options: Options): Promise<File> {
       resolve(new File([blob], item.name.replace(/\.[^.]+$/, '') + '_square.png', { type: 'image/png' }))
     }, 'image/png')
   })
+}
+
+/** 사진 속 한 사람의 얼굴을 동그랗게 잘라 보여 주는 고르기 버튼 */
+function FaceChip({ image, face, index, selected, onPick }: { image: ImageBitmap; face: Box; index: number; selected: boolean; onPick: () => void }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const c = ref.current
+    if (!c) return
+    c.width = c.height = 112
+    const s = Math.max(face.w, face.h) * 1.5
+    const ctx = c.getContext('2d')!
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(image, face.x + face.w / 2 - s / 2, face.y + face.h / 2 - s / 2, s, s, 0, 0, 112, 112)
+  }, [image, face])
+  return (
+    <button type="button" className="face-chip" aria-pressed={selected} aria-label={`${index + 1}번째 사람`} onClick={onPick}>
+      <canvas ref={ref} aria-hidden="true" />
+    </button>
+  )
 }
 
 function Preview({ item, options }: { item: Item; options: Options }) {
@@ -196,7 +235,7 @@ export default function App() {
         try {
           const original = await createImageBitmap(file)
           setProgress('얼굴 찾는 중…')
-          update(id, { status: 'done', original, face: await findFace(original) })
+          update(id, { status: 'done', original, ...(await findFaces(original)) })
         } catch {
           update(id, { status: 'failed', error: '사진을 읽지 못했어요' })
         }
@@ -249,6 +288,13 @@ export default function App() {
         <img src="/favicon.svg" alt="" width="56" height="56" />
         <h1>프로픽스</h1>
       </header>
+
+      {IN_KAKAO && (
+        <div className="kakao-banner" role="note">
+          <p>카카오톡 안에서는 사진 저장이 안 돼요. 다른 브라우저로 열어 주세요.</p>
+          <a href={`kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}`}>다른 브라우저로 열기</a>
+        </div>
+      )}
 
       <label className="pick">
         <span className="upload-icon" aria-hidden="true" />
@@ -365,6 +411,16 @@ export default function App() {
           <li key={item.id} className={options.background === 'transparent' ? 'checker' : ''}>
             {item.status === 'done' ? (
               <>
+                {options.mode === 'face' && item.faces && item.faces.length > 1 && (
+                  <div className="faces" role="group" aria-label="저장할 사람 고르기">
+                    <span>{item.faces.length}명을 찾았어요. 저장할 사람을 골라 주세요.</span>
+                    <div className="face-list">
+                      {item.faces.map((f, i) => (
+                        <FaceChip key={i} image={item.original!} face={f} index={i} selected={f === item.face} onPick={() => update(item.id, { face: f })} />
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <Preview item={item} options={options} />
                 <button disabled={!ready(item, options)} onClick={() => save([item])}>사진 저장</button>
               </>

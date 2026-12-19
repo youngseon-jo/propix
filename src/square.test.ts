@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { faceLayout, findBounds, squareLayout } from './square'
+import { faceLayout, findBounds, orderFaces, squareLayout } from './square'
 
 function image(width: number, height: number, opaque: [number, number][]) {
   const rgba = new Uint8ClampedArray(width * height * 4)
@@ -42,5 +42,16 @@ describe('faceLayout', () => {
     const { size, ox, oy } = faceLayout(face, 0.8)
     expect(face.x + ox + face.w / 2).toBe(size / 2)
     expect(face.y + oy + face.h / 2).toBe(size / 2 + face.h * 0.05)
+  })
+})
+
+describe('orderFaces', () => {
+  it('왼쪽부터 정렬하고 가장 큰 얼굴을 고른다', () => {
+    const right = { x: 300, y: 0, w: 50, h: 50 }
+    const left = { x: 10, y: 0, w: 80, h: 80 }
+    expect(orderFaces([right, left])).toEqual({ faces: [left, right], largest: 0 })
+  })
+  it('얼굴이 없으면 빈 목록', () => {
+    expect(orderFaces([])).toEqual({ faces: [], largest: 0 })
   })
 })

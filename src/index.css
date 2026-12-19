@@ -132,3 +132,14 @@ button:disabled { background: var(--bg); color: var(--muted); cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+/* 여러 사람: 저장할 얼굴 고르기 */
+.faces { display: grid; gap: 8px; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+.face-list { display: flex; flex-wrap: wrap; gap: 10px; }
+.face-chip { width: 56px; height: 56px; padding: 0; border: 2px solid var(--line); border-radius: 50%; overflow: hidden; background: var(--bg); cursor: pointer; }
+.face-chip canvas { width: 100%; height: 100%; display: block; }
+.face-chip[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--tint); }
+
+/* 카카오톡 인앱 브라우저 안내 */
+.kakao-banner { display: grid; gap: 8px; margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--tint); font-size: 14px; }
+.kakao-banner p { margin: 0; }
+.kakao-banner a { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; }
