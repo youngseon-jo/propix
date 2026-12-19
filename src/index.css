@@ -108,3 +108,5 @@ input[type='color'] { width: 36px; height: 28px; padding: 0; border: 1px solid v
 .profile { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .avatar { width: 48px; height: 48px; border-radius: 50%; flex: none; background: var(--line); }
 .checker .avatar { background: repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 8px 8px; }
+.footer { margin-top: 32px; }
+.footer a { color: inherit; }

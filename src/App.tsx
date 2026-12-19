@@ -355,6 +355,11 @@ export default function App() {
           </li>
         ))}
       </ul>
+
+      {/* AGPL-3.0: 사용자에게 소스 코드 위치를 알린다 */}
+      <footer className="hint footer">
+        <a href="https://github.com/youngseon-jo/nukki-bot">소스 코드</a> (AGPL-3.0)
+      </footer>
     </main>
   )
 }
