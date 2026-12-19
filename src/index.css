@@ -144,3 +144,24 @@ button:disabled { background: var(--bg); color: var(--muted); cursor: default; }
 .kakao-banner p { margin: 0; }
 .kakao-banner a { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; }
 .kakao-banner button { justify-self: start; }
+
+/* 기울기 바로잡기: 미리보기 위 격자선 + 슬라이더 */
+.preview-wrap { position: relative; width: 100%; max-width: 150px; }
+.grid li:only-child .preview-wrap { max-width: 190px; }
+.preview-wrap.grid-lines::after {
+  content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none;
+  background:
+    linear-gradient(to right, transparent calc(33.33% - 0.5px), rgba(50, 109, 83, .45) calc(33.33% - 0.5px), rgba(50, 109, 83, .45) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(50, 109, 83, .45) calc(66.66% - 0.5px), rgba(50, 109, 83, .45) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(33.33% - 0.5px), rgba(50, 109, 83, .45) calc(33.33% - 0.5px), rgba(50, 109, 83, .45) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(50, 109, 83, .45) calc(66.66% - 0.5px), rgba(50, 109, 83, .45) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px));
+}
+.tilt { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.tilt label { display: grid; gap: 4px; }
+.tilt label span { display: flex; justify-content: space-between; }
+.tilt b { color: var(--text); }
+.tilt input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent); }
+.tilt-actions { display: flex; align-items: center; gap: 8px; }
+.tilt-actions .note { flex: 1; }
+button.small { min-height: 44px; padding: 0 14px; font-size: 13px; background: var(--tint); color: var(--text); }
+.previews.single { grid-template-columns: 1fr; }
+.grid li .previews.single .preview-wrap, .previews.single .empty-preview { max-width: 260px; }
+.grid li .previews.single .preview { max-width: 100%; }

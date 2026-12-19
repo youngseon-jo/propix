@@ -4,6 +4,7 @@ import { zipSync } from 'fflate'
 import { useEffect, useRef, useState } from 'react'
 import { detectInApp, externalUrl, LINE_PARAM } from './inapp'
 import { faceLayout, findBounds, orderFaces, outputSize, squareLayout, type Box } from './square'
+import { estimateTilt, rotatedBounds, rowEdges } from './tilt'
 
 type Item = {
   id: number
@@ -15,6 +16,9 @@ type Item = {
   cut: 'none' | 'working' | 'done' | 'failed' // 배경 제거는 필요할 때만 한다
   cutout?: ImageBitmap
   box?: Box
+  edges?: Float32Array // 누끼 외곽 점: 돌렸을 때 피사체 상자를 구한다
+  tilt?: number | null // 자동으로 잰 기울기(도). null이면 곧은 모서리를 못 찾음
+  angle: number // 전체 모드에서 돌릴 각도(도, 시계 방향 +). 기본은 -tilt
   error?: string
 }
 
@@ -65,8 +69,16 @@ const PREVIEW_MAX = 500 // 화면 미리보기는 이 크기까지만 그린다(
 
 function layoutOf(item: Item, options: Options) {
   const face = faceMode(item, options)
-  const layout = face ? faceLayout(item.face!, options.fill) : squareLayout(item.box!, options.padding)
-  return { ...layout, out: outputSize(layout.size, face) }
+  if (face) {
+    const layout = faceLayout(item.face!, options.fill)
+    return { ...layout, out: outputSize(layout.size, true), angle: 0 }
+  }
+  // 전체 모드: 돌린 뒤의 피사체 상자를 가운데에 둔다.
+  const { angle } = item
+  const src = item.cutout!
+  const box = angle ? rotatedBounds(item.edges!, angle, src.width / 2, src.height / 2) : item.box!
+  const layout = squareLayout(box, options.padding)
+  return { ...layout, out: outputSize(layout.size, false), angle }
 }
 
 /** 저장될 한 변 길이(px). ready()일 때만 부른다. */
@@ -74,7 +86,7 @@ const savedSize = (item: Item, options: Options) => layoutOf(item, options).out
 
 /** 정사각형 캔버스에 그린다. 얼굴 모드+배경 유지면 원본, 아니면 누끼 이미지. ready()일 때만 부른다. max를 주면 그 크기 이하로 줄여 그린다. */
 function renderSquare(item: Item, options: Options, canvas = document.createElement('canvas'), max = Infinity) {
-  const { size, ox, oy, out: full } = layoutOf(item, options)
+  const { size, ox, oy, out: full, angle } = layoutOf(item, options)
   const out = Math.min(full, max)
   const scale = out / size
   canvas.width = out
@@ -87,11 +99,29 @@ function renderSquare(item: Item, options: Options, canvas = document.createElem
   }
   ctx.imageSmoothingQuality = 'high'
   const src = needsCutout(item, options) ? item.cutout! : item.original!
-  ctx.drawImage(src, ox * scale, oy * scale, src.width * scale, src.height * scale)
+  ctx.scale(scale, scale)
+  ctx.translate(ox, oy)
+  if (angle) {
+    // 이미지 가운데를 중심으로 돌린다(rotatedBounds와 같은 기준).
+    ctx.translate(src.width / 2, src.height / 2)
+    ctx.rotate((angle * Math.PI) / 180)
+    ctx.translate(-src.width / 2, -src.height / 2)
+  }
+  ctx.drawImage(src, 0, 0)
   return canvas
 }
 
-async function cutOut(original: ImageBitmap, onProgress: (text: string) => void): Promise<{ cutout: ImageBitmap; box: Box }> {
+/** 기울기 재기: 작게 줄인 사진으로 충분하다. */
+function measureTilt(image: ImageBitmap): number | null {
+  const k = Math.min(1, 512 / Math.max(image.width, image.height))
+  const w = Math.max(1, Math.round(image.width * k)), h = Math.max(1, Math.round(image.height * k))
+  const c = new OffscreenCanvas(w, h)
+  const ctx = c.getContext('2d')!
+  ctx.drawImage(image, 0, 0, w, h)
+  return estimateTilt(ctx.getImageData(0, 0, w, h).data, w, h)
+}
+
+async function cutOut(original: ImageBitmap, onProgress: (text: string) => void): Promise<{ cutout: ImageBitmap; box: Box; edges: Float32Array }> {
   // 원본 비트맵을 그대로 넘겨서 얼굴 좌표와 누끼 좌표가 같은 기준(회전·크기)이 되게 한다.
   const png = new OffscreenCanvas(original.width, original.height)
   png.getContext('2d')!.drawImage(original, 0, 0)
@@ -105,9 +135,10 @@ async function cutOut(original: ImageBitmap, onProgress: (text: string) => void)
   const canvas = new OffscreenCanvas(cutout.width, cutout.height)
   const ctx = canvas.getContext('2d')!
   ctx.drawImage(cutout, 0, 0)
-  const box = findBounds(ctx.getImageData(0, 0, cutout.width, cutout.height).data, cutout.width, cutout.height)
+  const pixels = ctx.getImageData(0, 0, cutout.width, cutout.height).data
+  const box = findBounds(pixels, cutout.width, cutout.height)
   if (!box) throw new Error('피사체를 찾지 못했어요')
-  return { cutout, box }
+  return { cutout, box, edges: rowEdges(pixels, cutout.width, cutout.height) }
 }
 
 const UA = navigator.userAgent
@@ -197,10 +228,11 @@ function Preview({ item, options }: { item: Item; options: Options }) {
   const avatar = useRef<HTMLCanvasElement>(null)
   const ok = ready(item, options)
   useEffect(() => {
-    if (!ref.current || !avatar.current || !ok) return
+    if (!ref.current || !ok) return
     renderSquare(item, options, ref.current, PREVIEW_MAX)
-    // 프로필 앱처럼 동그랗게 잘린 모습 (CSS로 원형 처리)
+    // 얼굴 모드만: 프로필 앱처럼 동그랗게 잘린 모습 (CSS로 원형 처리)
     const a = avatar.current
+    if (!a) return
     a.width = a.height = 192
     const ctx = a.getContext('2d')!
     ctx.clearRect(0, 0, 192, 192)
@@ -211,15 +243,19 @@ function Preview({ item, options }: { item: Item; options: Options }) {
     return <p className="state">{item.cut === 'failed' ? `배경 지우기 실패: ${item.error}` : '배경 지우는 중…'}</p>
   return (
     <>
-      <div className="previews">
+      <div className={options.mode === 'full' ? 'previews single' : 'previews'}>
         <div className="profile">
-          <canvas ref={ref} className="preview" aria-label={`${item.name} 결과`} />
+          <div className={options.mode === 'full' ? 'preview-wrap grid-lines' : 'preview-wrap'}>
+            <canvas ref={ref} className="preview" aria-label={`${item.name} 결과`} />
+          </div>
           <span>정사각형 · {savedSize(item, options)} × {savedSize(item, options)}</span>
         </div>
-        <div className="profile">
-          <canvas ref={avatar} className="avatar" aria-label={`${item.name} 프로필 미리보기`} />
-          <span>원형 프로필</span>
-        </div>
+        {options.mode === 'face' && (
+          <div className="profile">
+            <canvas ref={avatar} className="avatar" aria-label={`${item.name} 프로필 미리보기`} />
+            <span>원형 프로필</span>
+          </div>
+        )}
       </div>
       {options.mode === 'face' && !item.face && <p className="note">얼굴을 못 찾아 전체로 맞췄어요</p>}
     </>
@@ -245,13 +281,14 @@ export default function App() {
     const files = [...(fileList ?? [])].filter((f) => f.type.startsWith('image/'))
     for (const file of files) {
       const id = nextId++
-      setItems((list) => [...list, { id, name: file.name, status: 'waiting', cut: 'none' }])
+      setItems((list) => [...list, { id, name: file.name, status: 'waiting', cut: 'none', angle: 0 }])
       enqueue(async () => {
         update(id, { status: 'working' })
         try {
           const original = await createImageBitmap(file)
           setProgress('얼굴 찾는 중…')
-          update(id, { status: 'done', original, ...(await findFaces(original)) })
+          const tilt = measureTilt(original)
+          update(id, { status: 'done', original, tilt, angle: -(tilt ?? 0), ...(await findFaces(original)) })
         } catch {
           update(id, { status: 'failed', error: '사진을 읽지 못했어요' })
         }
@@ -416,9 +453,9 @@ export default function App() {
       </div>
       {items.length === 0 && (
         <div className="empty-state">
-          <div className="previews">
+          <div className={options.mode === 'full' ? 'previews single' : 'previews'}>
             <div className="profile"><div className="empty-preview transparent"><span className="photo-icon" aria-hidden="true" /></div><span>정사각형</span></div>
-            <div className="profile"><div className="empty-preview transparent round"><span className="photo-icon" aria-hidden="true" /></div><span>원형 프로필</span></div>
+            {options.mode === 'face' && <div className="profile"><div className="empty-preview transparent round"><span className="photo-icon" aria-hidden="true" /></div><span>원형 프로필</span></div>}
           </div>
           <p className="hint">사진을 고르면 미리 볼 수 있어요.</p>
           <button disabled>사진 저장</button>
@@ -447,6 +484,30 @@ export default function App() {
                   </div>
                 )}
                 <Preview item={item} options={options} />
+                {options.mode === 'full' && (
+                  <div className="tilt">
+                    <label>
+                      <span>
+                        기울기 바로잡기 <b>{item.angle > 0 ? '+' : ''}{item.angle.toFixed(1)}°</b>
+                      </span>
+                      <input
+                        type="range"
+                        min={-10}
+                        max={10}
+                        step={0.1}
+                        value={item.angle}
+                        onChange={(e) => update(item.id, { angle: Number(e.target.value) })}
+                      />
+                    </label>
+                    <div className="tilt-actions">
+                      <span className="note">
+                        {item.tilt ? `자동으로 ${(-item.tilt).toFixed(1)}° 바로잡았어요` : item.tilt === 0 ? '반듯하게 찍혔어요' : '자동으로 찾지 못했어요. 격자선을 보고 맞춰 주세요'}
+                      </span>
+                      <button type="button" className="small" onClick={() => update(item.id, { angle: -(item.tilt ?? 0) })}>자동</button>
+                      <button type="button" className="small" onClick={() => update(item.id, { angle: 0 })}>0°</button>
+                    </div>
+                  </div>
+                )}
                 <button disabled={!ready(item, options)} onClick={() => save([item])}>사진 저장</button>
               </>
             ) : (
