@@ -4,7 +4,7 @@ import { zipSync } from 'fflate'
 import { useEffect, useRef, useState } from 'react'
 import { detectInApp, externalUrl, LINE_PARAM } from './inapp'
 import { faceLayout, findBounds, orderFaces, outputSize, squareLayout, type Box } from './square'
-import { estimateTilt, rotatedBounds, rowEdges } from './tilt'
+import { estimateCorrection, MAX_KEYSTONE, rotatedBounds, rowEdges, warpEdges, warpWidth, type Correction } from './tilt'
 
 type Item = {
   id: number
@@ -17,8 +17,9 @@ type Item = {
   cutout?: ImageBitmap
   box?: Box
   edges?: Float32Array // 누끼 외곽 점: 돌렸을 때 피사체 상자를 구한다
-  tilt?: number | null // 자동으로 잰 기울기(도). null이면 곧은 모서리를 못 찾음
-  angle: number // 전체 모드에서 돌릴 각도(도, 시계 방향 +). 기본 0, "자동"을 누르면 -tilt
+  auto?: Correction | null // 자동으로 잰 보정값. null이면 곧은 모서리를 못 찾음
+  angle: number // 전체 모드에서 돌릴 각도(도, 시계 방향 +). 기본 0, "자동"을 누르면 auto.angle
+  keystone: number // 전체 모드 세로 사다리꼴 펴기(tilt.ts warpX). 기본 0
   error?: string
 }
 
@@ -71,14 +72,18 @@ function layoutOf(item: Item, options: Options) {
   const face = faceMode(item, options)
   if (face) {
     const layout = faceLayout(item.face!, options.fill)
-    return { ...layout, out: outputSize(layout.size, true), angle: 0 }
+    return { ...layout, out: outputSize(layout.size, true), angle: 0, keystone: 0 }
   }
-  // 전체 모드: 돌린 뒤의 피사체 상자를 가운데에 둔다.
-  const { angle } = item
+  // 전체 모드: 사다리꼴을 펴고 돌린 뒤의 피사체 상자를 가운데에 둔다.
+  const { angle, keystone } = item
   const src = item.cutout!
-  const box = angle ? rotatedBounds(item.edges!, angle, src.width / 2, src.height / 2) : item.box!
+  let box = item.box!
+  if (angle || keystone) {
+    const edges = keystone ? warpEdges(item.edges!, keystone, src.width, src.height) : item.edges!
+    box = rotatedBounds(edges, angle, warpWidth(src.width, keystone) / 2, src.height / 2)
+  }
   const layout = squareLayout(box, options.padding)
-  return { ...layout, out: outputSize(layout.size, false), angle }
+  return { ...layout, out: outputSize(layout.size, false), angle, keystone }
 }
 
 /** 저장될 한 변 길이(px). ready()일 때만 부른다. */
@@ -86,7 +91,7 @@ const savedSize = (item: Item, options: Options) => layoutOf(item, options).out
 
 /** 정사각형 캔버스에 그린다. 얼굴 모드+배경 유지면 원본, 아니면 누끼 이미지. ready()일 때만 부른다. max를 주면 그 크기 이하로 줄여 그린다. */
 function renderSquare(item: Item, options: Options, canvas = document.createElement('canvas'), max = Infinity) {
-  const { size, ox, oy, out: full, angle } = layoutOf(item, options)
+  const { size, ox, oy, out: full, angle, keystone } = layoutOf(item, options)
   const out = Math.min(full, max)
   const scale = out / size
   canvas.width = out
@@ -98,7 +103,8 @@ function renderSquare(item: Item, options: Options, canvas = document.createElem
     ctx.fillRect(0, 0, out, out)
   }
   ctx.imageSmoothingQuality = 'high'
-  const src = needsCutout(item, options) ? item.cutout! : item.original!
+  const image = needsCutout(item, options) ? item.cutout! : item.original!
+  const src = keystone ? warped(image, keystone) : image
   ctx.scale(scale, scale)
   ctx.translate(ox, oy)
   if (angle) {
@@ -111,14 +117,34 @@ function renderSquare(item: Item, options: Options, canvas = document.createElem
   return canvas
 }
 
-/** 기울기 재기: 작게 줄인 사진으로 충분하다. */
-function measureTilt(image: ImageBitmap): number | null {
+const warpCache = new WeakMap<ImageBitmap, { keystone: number; canvas: HTMLCanvasElement }>()
+
+/** 세로 사다리꼴을 편 이미지(tilt.ts warpX와 같은 식). 행마다 가로로 늘여 그린다. 슬라이더를 안 움직이면 다시 그리지 않는다. */
+function warped(image: ImageBitmap, keystone: number): HTMLCanvasElement {
+  const hit = warpCache.get(image)
+  if (hit?.keystone === keystone) return hit.canvas
+  const { width, height } = image
+  const canvas = hit?.canvas ?? document.createElement('canvas')
+  canvas.width = warpWidth(width, keystone)
+  canvas.height = height
+  const ctx = canvas.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  for (let y = 0; y < height; y++) {
+    const s = 1 + (keystone * (y + 0.5 - height / 2)) / height
+    ctx.drawImage(image, 0, y, width, 1, canvas.width / 2 - (width / 2) * s, y, width * s, 1)
+  }
+  warpCache.set(image, { keystone, canvas })
+  return canvas
+}
+
+/** 기울기·사다리꼴 재기: 작게 줄인 사진으로 충분하다. */
+function measureCorrection(image: ImageBitmap): Correction | null {
   const k = Math.min(1, 512 / Math.max(image.width, image.height))
   const w = Math.max(1, Math.round(image.width * k)), h = Math.max(1, Math.round(image.height * k))
   const c = new OffscreenCanvas(w, h)
   const ctx = c.getContext('2d')!
   ctx.drawImage(image, 0, 0, w, h)
-  return estimateTilt(ctx.getImageData(0, 0, w, h).data, w, h)
+  return estimateCorrection(ctx.getImageData(0, 0, w, h).data, w, h)
 }
 
 async function cutOut(original: ImageBitmap, onProgress: (text: string) => void): Promise<{ cutout: ImageBitmap; box: Box; edges: Float32Array }> {
@@ -281,14 +307,14 @@ export default function App() {
     const files = [...(fileList ?? [])].filter((f) => f.type.startsWith('image/'))
     for (const file of files) {
       const id = nextId++
-      setItems((list) => [...list, { id, name: file.name, status: 'waiting', cut: 'none', angle: 0 }])
+      setItems((list) => [...list, { id, name: file.name, status: 'waiting', cut: 'none', angle: 0, keystone: 0 }])
       enqueue(async () => {
         update(id, { status: 'working' })
         try {
           const original = await createImageBitmap(file)
           setProgress('얼굴 찾는 중…')
-          const tilt = measureTilt(original)
-          update(id, { status: 'done', original, tilt, angle: 0, ...(await findFaces(original)) })
+          const auto = measureCorrection(original)
+          update(id, { status: 'done', original, auto, angle: 0, keystone: 0, ...(await findFaces(original)) })
         } catch {
           update(id, { status: 'failed', error: '사진을 읽지 못했어요' })
         }
@@ -499,12 +525,29 @@ export default function App() {
                         onChange={(e) => update(item.id, { angle: Number(e.target.value) })}
                       />
                     </label>
+                    <label>
+                      <span>
+                        원근(사다리꼴) <b>{item.keystone > 0 ? '+' : ''}{(item.keystone * 100).toFixed(1)}%</b>
+                      </span>
+                      <input
+                        type="range"
+                        min={-MAX_KEYSTONE}
+                        max={MAX_KEYSTONE}
+                        step={0.005}
+                        value={item.keystone}
+                        onChange={(e) => update(item.id, { keystone: Number(e.target.value) })}
+                      />
+                    </label>
                     <div className="tilt-actions">
                       <span className="note">
-                        {item.tilt ? `"자동"을 누르면 ${(-item.tilt).toFixed(1)}° 바로잡아요` : item.tilt === 0 ? '자동으로 재 보니 반듯해요' : '자동으로 찾지 못했어요. 격자선을 보고 맞춰 주세요'}
+                        {!item.auto
+                          ? '자동으로 찾지 못했어요. 격자선을 보고 맞춰 주세요'
+                          : item.auto.angle || item.auto.keystone
+                            ? `"자동"을 누르면 회전 ${item.auto.angle.toFixed(1)}°, 원근 ${(item.auto.keystone * 100).toFixed(1)}%로 바로잡아요`
+                            : '자동으로 재 보니 반듯해요'}
                       </span>
-                      <button type="button" className="small" onClick={() => update(item.id, { angle: -(item.tilt ?? 0) })}>자동</button>
-                      <button type="button" className="small" onClick={() => update(item.id, { angle: 0 })}>0°</button>
+                      <button type="button" className="small" onClick={() => update(item.id, item.auto ?? { angle: 0, keystone: 0 })}>자동</button>
+                      <button type="button" className="small" onClick={() => update(item.id, { angle: 0, keystone: 0 })}>0</button>
                     </div>
                   </div>
                 )}
