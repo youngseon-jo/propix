@@ -14,7 +14,7 @@
 | `npm run lint` | 린트 (oxlint) |
 | `npm test` | 단위 테스트 (vitest) |
 | `npm run build` | 배포용 빌드 → `dist/` |
-| `npx vercel deploy --prod` | Vercel 배포 (https://nukki-bot.vercel.app) |
+| `npx vercel deploy --prod` | 수동 배포 (`main` 푸시 때는 자동 배포됨) |
 
 ## 구조
 
